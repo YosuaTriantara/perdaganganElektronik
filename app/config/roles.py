@@ -23,6 +23,21 @@ class RoleConfig:
     can_run_etl: bool = False
 
 
+CANONICAL_PAGE_ORDER: Tuple[str, ...] = (
+    "executive",
+    "olap",
+    "segmentation",
+    "admin_etl",
+)
+
+PAGE_TITLES: Dict[str, str] = {
+    "executive": "Ringkasan Kinerja",
+    "olap": "Analisis Pasar & OLAP",
+    "segmentation": "Segmentasi & Strategi",
+    "admin_etl": "Evaluasi Model",
+}
+
+
 ROLES: Dict[str, RoleConfig] = {
     "executive": RoleConfig(
         key="executive",
@@ -41,7 +56,7 @@ ROLES: Dict[str, RoleConfig] = {
         initials="MK",
         greeting="Selamat datang, Manajer Pemasaran",
         subtitle="Lihat profil kelompok pelanggan dan tren penjualan untuk menyusun, mengajukan, serta menjalankan kampanye pemasaran.",
-        allowed_pages=("segmentation", "olap", "executive"),
+        allowed_pages=("executive", "olap", "segmentation"),
         can_propose_strategy=True,
         can_execute_strategy=True,
         can_predict=True,
@@ -54,7 +69,7 @@ ROLES: Dict[str, RoleConfig] = {
         initials="AD",
         greeting="Selamat datang, Admin & Data Scientist",
         subtitle="Kelola Data Warehouse, jalankan ETL, evaluasi kinerja model clustering, dan proses scoring pelanggan baru.",
-        allowed_pages=("admin_etl", "executive", "olap", "segmentation"),
+        allowed_pages=("executive", "olap", "segmentation", "admin_etl"),
         can_propose_strategy=True,
         can_approve_strategy=True,
         can_execute_strategy=True,

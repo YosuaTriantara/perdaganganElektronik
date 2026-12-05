@@ -33,7 +33,7 @@ from components.ui import (
     render_section_header,
     status_pill_html,
 )
-from config.roles import RoleConfig
+from config.roles import PAGE_TITLES, RoleConfig
 from src.olap.workflow_store import list_marketing_strategies
 
 
@@ -45,7 +45,7 @@ def render_executive_page(role: RoleConfig) -> None:
 
     render_role_header(
         role=role,
-        page_title="Ringkasan kinerja",
+        page_title=PAGE_TITLES["executive"],
         page_subtitle="Kinerja penjualan, kontribusi kelompok pelanggan, dan status pengajuan strategi.",
     )
 

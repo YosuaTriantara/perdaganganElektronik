@@ -16,7 +16,7 @@ for _p in (str(APP_DIR), str(PROJECT_ROOT)):
 
 from components.data_loader import is_dw_ready
 from components.theme import inject_theme_css
-from config.roles import get_role_config
+from config.roles import PAGE_TITLES, get_role_config
 from views.admin_etl import render_admin_etl_page
 from views.executive import render_executive_page
 from views.olap_explorer import render_olap_page
@@ -64,13 +64,6 @@ def main() -> None:
         _render_dw_missing_error()
         return
 
-    page_titles = {
-        "executive": "Ringkasan kinerja",
-        "olap": "Pasar dan penjualan" if role.key != "admin" else "Analitik OLAP",
-        "segmentation": "Persetujuan strategi" if role.key == "executive" else "Segmentasi dan strategi",
-        "admin_etl": "Admin, evaluasi & ETL",
-    }
-
     page_handlers = {
         "executive": render_executive_page,
         "olap": render_olap_page,
@@ -78,7 +71,7 @@ def main() -> None:
         "admin_etl": render_admin_etl_page,
     }
 
-    # Sidebar bersih: 1. Identitas Olist Analytics di paling atas, 2. Menu halaman peran, 3. Cakupan data
+    # Sidebar bersih: 1. Identitas Olist Analytics di paling atas, 2. Menu halaman seragam lintas peran
     with st.sidebar:
         st.html(
             "<div class='sidebar-brand'>"
@@ -92,7 +85,7 @@ def main() -> None:
             is_active = page_key == active_page
             btn_key = f"nav_item_{'active' if is_active else 'idle'}_{page_key}"
             if st.button(
-                page_titles[page_key],
+                PAGE_TITLES[page_key],
                 key=btn_key,
                 width="stretch",
             ):

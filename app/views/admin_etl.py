@@ -1,4 +1,4 @@
-"""Halaman Admin & Data Scientist: Evaluasi Model ML Manual, Batch Scoring CSV, Star Schema & ETL."""
+"""Halaman Admin & Data Scientist: Evaluasi Model ML Manual, Star Schema & Pipeline ETL."""
 
 from __future__ import annotations
 
@@ -25,13 +25,8 @@ from components.ui import (
     render_role_header,
     render_section_header,
 )
-from config.roles import RoleConfig
+from config.roles import PAGE_TITLES, RoleConfig
 from src.etl.run_etl import run_etl_pipeline
-from src.models.segment_predictor import predict_batch_customers
-from src.olap.workflow_store import (
-    get_batch_scoring_runs,
-    save_batch_scoring,
-)
 
 FEATURE_DISPLAY_LABELS = {
     "recency": "Recency",
@@ -44,22 +39,9 @@ FEATURE_DISPLAY_LABELS = {
 }
 
 
-def _build_sample_customers(feature_cols: list[str]) -> pd.DataFrame:
-    base_rows = [
-        {"customer_ref": "NEW-0001", "recency": 35, "frequency": 2, "monetary": 480.0, "avg_basket_size": 3.0, "avg_review_score": 4.6, "avg_freight_ratio": 0.12, "avg_installments": 4.0},
-        {"customer_ref": "NEW-0002", "recency": 60, "frequency": 1, "monetary": 420.0, "avg_basket_size": 1.0, "avg_review_score": 4.9, "avg_freight_ratio": 0.10, "avg_installments": 5.0},
-        {"customer_ref": "NEW-0003", "recency": 85, "frequency": 1, "monetary": 115.0, "avg_basket_size": 1.0, "avg_review_score": 5.0, "avg_freight_ratio": 0.22, "avg_installments": 2.0},
-        {"customer_ref": "NEW-0004", "recency": 410, "frequency": 1, "monetary": 95.0, "avg_basket_size": 1.0, "avg_review_score": 4.7, "avg_freight_ratio": 0.25, "avg_installments": 1.0},
-        {"customer_ref": "NEW-0005", "recency": 160, "frequency": 1, "monetary": 210.0, "avg_basket_size": 1.0, "avg_review_score": 1.5, "avg_freight_ratio": 0.19, "avg_installments": 3.0},
-    ]
-    keep_cols = ["customer_ref"] + feature_cols
-    return pd.DataFrame(base_rows)[keep_cols]
-
-
 def render_admin_etl_page(role: RoleConfig) -> None:
     dw_tables = load_dw_table_summary()
     etl_hist = load_etl_history(limit=15)
-    batch_runs = get_batch_scoring_runs(limit=10)
     seg_df = load_segment_matrix()
     artifact = load_predictor_artifact()
     benchmark = load_model_benchmark()
@@ -77,8 +59,8 @@ def render_admin_etl_page(role: RoleConfig) -> None:
 
     render_role_header(
         role=role,
-        page_title="Admin, evaluasi & ETL",
-        page_subtitle="Pusat kendali teknis Data Science & Data Engineering: evaluasi 3 algoritma manual (Scratch), batch scoring pelanggan baru, serta audit Data Warehouse & ETL.",
+        page_title=PAGE_TITLES["admin_etl"],
+        page_subtitle="Pusat kendali teknis Data Science & Data Engineering: evaluasi 3 algoritma manual (Scratch) serta audit Data Warehouse & ETL.",
         order_count_label=f"{format_int(total_fact_orders)} Fakta Pesanan",
     )
 
@@ -87,8 +69,9 @@ def render_admin_etl_page(role: RoleConfig) -> None:
         title=f"Champion Model {artifact.model_display_name} terintegrasi ke Star Schema",
         summary=(
             f"Seluruh evaluasi model manual tanpa library ML (Full Silhouette {sil_val:.3f}; DBI {dbi_val:.3f}; "
-            f"CHI {chi_val:,.1f}; Monetary Spread {m_spread:.2f}x), pemrosesan batch CSV pelanggan baru, serta "
-            "pemeliharaan Star Schema SQLite dipusatkan pada peran Admin & Data Scientist dan dibaca langsung dari artefak notebook CRISP-DM."
+            f"CHI {chi_val:,.1f}; Monetary Spread {m_spread:.2f}x) serta pemeliharaan Star Schema SQLite "
+            "dipusatkan di sini dan dibaca langsung dari artefak notebook CRISP-DM. Fitur prediksi pelanggan baru "
+            "(input manual dan unggah CSV) tersedia pada menu Segmentasi & Strategi."
         ),
     )
 
@@ -107,14 +90,13 @@ def render_admin_etl_page(role: RoleConfig) -> None:
     with k3:
         render_kpi_card("Baris dim_customer", format_int(total_customers), "0 FK violations", "neutral")
     with k4:
-        render_kpi_card("Riwayat Batch Scoring", str(len(batch_runs)), "Tersimpan di SQLite", "neutral")
+        render_kpi_card("Separasi Monetary", f"{m_spread:.2f}x", f"{len(artifact.feature_cols)} fitur aktif", "positive")
 
     st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
-    tab_eval, tab_batch, tab_etl = st.tabs(
+    tab_eval, tab_etl = st.tabs(
         [
             "Evaluasi Model Clustering (ML)",
-            "Upload CSV & Batch Scoring",
             "Data Warehouse & Pipeline ETL",
         ]
     )
@@ -231,97 +213,7 @@ def render_admin_etl_page(role: RoleConfig) -> None:
                 )
                 st.plotly_chart(style_fig(fig_rel, height=340, show_legend=False), width="stretch")
 
-    # ---------------- TAB 2: UPLOAD CSV & BATCH SCORING ----------------
-    with tab_batch:
-        sample_df = _build_sample_customers(artifact.feature_cols)
-        with st.container(key="card_admin_upload"):
-            render_section_header(
-                "Unggah CSV Pelanggan Baru & Jalankan Batch Scoring",
-                f"Kolom wajib Champion Model: {', '.join(artifact.feature_cols)}. Hasil otomatis tersedia untuk Manajer Pemasaran.",
-            )
-            dl_col, up_col = st.columns([1.0, 2.0])
-            with dl_col:
-                st.download_button(
-                    "Unduh Template CSV Sampel (5 Baris)",
-                    sample_df.to_csv(index=False).encode("utf-8"),
-                    file_name="template_pelanggan_baru_olist.csv",
-                    mime="text/csv",
-                )
-                use_sample = st.button("Jalankan Scoring dengan Data Sampel", type="secondary")
-
-            with up_col:
-                uploaded_csv = st.file_uploader(
-                    "Upload file CSV pelanggan baru",
-                    type=["csv"],
-                    help="Kolom opsional: customer_ref atau customer_unique_id.",
-                )
-
-            input_df = None
-            source_name = ""
-            if uploaded_csv is not None:
-                try:
-                    input_df = pd.read_csv(uploaded_csv)
-                    source_name = uploaded_csv.name
-                except Exception as exc:
-                    st.error(f"Gagal membaca file CSV: {exc}")
-            elif use_sample:
-                input_df = sample_df.copy()
-                source_name = "template_pelanggan_baru_olist.csv (sampel)"
-
-            if input_df is not None:
-                st.caption(f"Pratinjau input ({len(input_df):,} baris) dari {source_name}:")
-                st.dataframe(input_df.head(10), width="stretch", hide_index=True)
-
-                run_score = (
-                    st.button("Jalankan Prediksi & Simpan ke Database", type="primary")
-                    if uploaded_csv is not None
-                    else True
-                )
-
-                if run_score:
-                    try:
-                        scored = predict_batch_customers(input_df, artifact)
-                        batch_id = save_batch_scoring(
-                            source_filename=source_name,
-                            scored_df=scored,
-                            notes=f"Batch scoring menggunakan {artifact.model_display_name}",
-                        )
-                        st.success(
-                            f"Batch #{batch_id} berhasil diproses ({len(scored):,} pelanggan) dan diteruskan ke halaman Manajer Pemasaran."
-                        )
-
-                        dist = scored["segment_persona"].value_counts().reset_index()
-                        dist.columns = ["Segmen", "Jumlah"]
-                        fig_dist = px.bar(
-                            dist,
-                            x="Segmen",
-                            y="Jumlah",
-                            color="Segmen",
-                            color_discrete_map=SEGMENT_COLORS,
-                        )
-                        st.plotly_chart(style_fig(fig_dist, height=260, show_legend=False), width="stretch")
-                        st.dataframe(scored, width="stretch", hide_index=True)
-                        st.download_button(
-                            "Unduh Hasil Batch Scoring (CSV)",
-                            scored.to_csv(index=False).encode("utf-8"),
-                            file_name=f"olist_batch_scoring_{batch_id}.csv",
-                            mime="text/csv",
-                        )
-                    except ValueError as val_err:
-                        st.error(str(val_err))
-                    except Exception as exc:
-                        st.error(f"Terjadi kesalahan saat menjalankan prediksi batch: {exc}")
-
-        st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
-        with st.container(key="card_admin_batch_hist"):
-            render_section_header("Riwayat Batch Scoring Pelanggan Baru")
-            latest_runs = get_batch_scoring_runs(limit=10)
-            if latest_runs.empty:
-                render_empty_state("Belum Ada Riwayat Scoring", "Unggah file CSV atau gunakan tombol data sampel di atas.")
-            else:
-                st.dataframe(latest_runs, width="stretch", hide_index=True)
-
-    # ---------------- TAB 3: MONITORING STAR SCHEMA & ETL ----------------
+    # ---------------- TAB 2: MONITORING STAR SCHEMA & ETL ----------------
     with tab_etl:
         col_dw, col_action = st.columns([1.6, 1.0], gap="medium")
         with col_dw:

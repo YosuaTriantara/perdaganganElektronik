@@ -6,6 +6,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from components.batch_scoring import render_batch_scoring_panel
 from components.data_loader import (
     load_customers_by_segment,
     load_executive_kpis,
@@ -31,7 +32,7 @@ from components.ui import (
     render_section_header,
     status_pill_html,
 )
-from config.roles import RoleConfig
+from config.roles import PAGE_TITLES, RoleConfig
 from src.models.segment_predictor import INPUT_CONSTRAINTS, predict_single_customer
 from src.olap.workflow_store import (
     create_strategy_proposal,
@@ -329,124 +330,158 @@ def _render_strategy_workflow(role: RoleConfig, seg_df: pd.DataFrame) -> None:
             )
 
 
-def _render_prediction_tab() -> None:
+def _render_prediction_tab(role: RoleConfig) -> None:
     artifact = load_predictor_artifact()
 
-    col_form, col_result = st.columns([1.0, 1.25], gap="medium")
-    with col_form:
-        with st.container(key="card_pred_form"):
-            render_section_header(
-                "Cek Kelompok untuk Pelanggan Baru",
-                f"Menggunakan Champion Model {artifact.model_display_name} ({len(artifact.feature_cols)} fitur aktif).",
-            )
-            input_values = {}
-            with st.form("single_predict_form"):
-                for col in artifact.feature_cols:
-                    cfg = INPUT_CONSTRAINTS.get(col, {})
-                    label = cfg.get("label", col)
-                    if col == "avg_review_score":
-                        input_values[col] = st.slider(
-                            label,
-                            min_value=float(cfg.get("ui_min", 1.0)),
-                            max_value=float(cfg.get("ui_max", 5.0)),
-                            value=float(cfg.get("default", 4.5)),
-                            step=float(cfg.get("step", 0.1)),
-                        )
-                    else:
-                        input_values[col] = st.number_input(
-                            label,
-                            min_value=float(cfg.get("ui_min", 0.0)),
-                            max_value=float(cfg.get("ui_max", 15000.0)),
-                            value=float(cfg.get("default", 1.0)),
-                            step=float(cfg.get("step", 1.0)),
-                        )
-                predict_clicked = st.form_submit_button("Lihat Hasil Kelompok", type="primary")
+    input_mode = (
+        st.segmented_control(
+            "Metode Input Pelanggan Baru",
+            options=[
+                "Input Manual (1 Pelanggan)",
+                "Unggah CSV (Banyak Pelanggan)",
+            ],
+            default="Input Manual (1 Pelanggan)",
+            key="pred_input_mode",
+        )
+        or "Input Manual (1 Pelanggan)"
+    )
 
-    if predict_clicked or "last_single_pred" not in st.session_state:
-        st.session_state["last_single_pred"] = predict_single_customer(
-            features=input_values,
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+
+    if input_mode == "Input Manual (1 Pelanggan)":
+        col_form, col_result = st.columns([1.0, 1.25], gap="medium")
+        with col_form:
+            with st.container(key="card_pred_form"):
+                render_section_header(
+                    "Cek Kelompok untuk 1 Pelanggan Baru",
+                    f"Menggunakan Champion Model {artifact.model_display_name} ({len(artifact.feature_cols)} fitur aktif).",
+                )
+                input_values = {}
+                with st.form("single_predict_form"):
+                    for col in artifact.feature_cols:
+                        cfg = INPUT_CONSTRAINTS.get(col, {})
+                        label = cfg.get("label", col)
+                        if col == "avg_review_score":
+                            input_values[col] = st.slider(
+                                label,
+                                min_value=float(cfg.get("ui_min", 1.0)),
+                                max_value=float(cfg.get("ui_max", 5.0)),
+                                value=float(cfg.get("default", 4.5)),
+                                step=float(cfg.get("step", 0.1)),
+                            )
+                        else:
+                            input_values[col] = st.number_input(
+                                label,
+                                min_value=float(cfg.get("ui_min", 0.0)),
+                                max_value=float(cfg.get("ui_max", 15000.0)),
+                                value=float(cfg.get("default", 1.0)),
+                                step=float(cfg.get("step", 1.0)),
+                            )
+                    predict_clicked = st.form_submit_button("Lihat Hasil Kelompok", type="primary")
+
+        if predict_clicked or "last_single_pred" not in st.session_state:
+            st.session_state["last_single_pred"] = predict_single_customer(
+                features=input_values,
+                artifact=artifact,
+            )
+
+        pred = st.session_state["last_single_pred"]
+        with col_result:
+            with st.container(key="card_pred_result"):
+                seg_color = SEGMENT_COLORS.get(pred["segment_persona"], PRIMARY_BLUE)
+                biz_label = business_segment_name(pred["segment_persona"])
+                st.html(
+                    f"<div style='margin-bottom:10px;'>"
+                    f"<div style='font-size:0.8rem;font-weight:700;color:{INK_MUTED};'>Kelompok Pelanggan Terdekat</div>"
+                    f"<div style='font-size:1.45rem;font-weight:800;color:{seg_color};margin-top:4px;'>{biz_label}</div>"
+                    f"<div style='font-size:0.89rem;color:#374151;margin-top:8px;line-height:1.5;'>"
+                    f"<b>Fokus Strategi:</b> {pred['strategic_objective']}<br/>"
+                    f"<b>Saran Pendekatan:</b> {pred['recommended_action']}"
+                    f"</div>"
+                    f"</div>"
+                )
+
+                dist_df = pred["distances"].copy()
+                dist_df["Kelompok"] = dist_df["segment_persona"].map(business_segment_name)
+                biz_color_map = {business_segment_name(k): v for k, v in SEGMENT_COLORS.items()}
+                fig_prox = px.bar(
+                    dist_df.sort_values("relative_affinity_pct", ascending=True),
+                    x="relative_affinity_pct",
+                    y="Kelompok",
+                    orientation="h",
+                    color="Kelompok",
+                    color_discrete_map=biz_color_map,
+                    labels={"relative_affinity_pct": "Tingkat Kecocokan (%)", "Kelompok": ""},
+                )
+                st.plotly_chart(style_fig(fig_prox, height=240, show_legend=False), width="stretch")
+
+                if len(dist_df) > 1:
+                    next_biz = business_segment_name(str(dist_df.iloc[1]["segment_persona"]))
+                    st.caption(f"Alternatif kelompok terdekat berikutnya: {next_biz}.")
+    else:
+        render_batch_scoring_panel(
             artifact=artifact,
+            key_prefix="seg_batch",
+            actor_label=role.label,
+            use_business_labels=True,
         )
 
-    pred = st.session_state["last_single_pred"]
-    with col_result:
-        with st.container(key="card_pred_result"):
-            seg_color = SEGMENT_COLORS.get(pred["segment_persona"], PRIMARY_BLUE)
-            biz_label = business_segment_name(pred["segment_persona"])
-            st.html(
-                f"<div style='margin-bottom:10px;'>"
-                f"<div style='font-size:0.8rem;font-weight:700;color:{INK_MUTED};'>Kelompok Pelanggan Terdekat</div>"
-                f"<div style='font-size:1.45rem;font-weight:800;color:{seg_color};margin-top:4px;'>{biz_label}</div>"
-                f"<div style='font-size:0.89rem;color:#374151;margin-top:8px;line-height:1.5;'>"
-                f"<b>Fokus Strategi:</b> {pred['strategic_objective']}<br/>"
-                f"<b>Saran Pendekatan:</b> {pred['recommended_action']}"
-                f"</div>"
-                f"</div>"
-            )
+        st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
-            dist_df = pred["distances"].copy()
-            dist_df["Kelompok"] = dist_df["segment_persona"].map(business_segment_name)
-            biz_color_map = {business_segment_name(k): v for k, v in SEGMENT_COLORS.items()}
-            fig_prox = px.bar(
-                dist_df.sort_values("relative_affinity_pct", ascending=True),
-                x="relative_affinity_pct",
-                y="Kelompok",
-                orientation="h",
-                color="Kelompok",
-                color_discrete_map=biz_color_map,
-                labels={"relative_affinity_pct": "Tingkat Kecocokan (%)", "Kelompok": ""},
+        with st.container(key="card_pred_batch"):
+            render_section_header(
+                "Riwayat & Hasil Batch Scoring Pelanggan Baru",
+                "Menampilkan gelombang data pelanggan baru yang telah diproses melalui unggah CSV maupun data sampel.",
             )
-            st.plotly_chart(style_fig(fig_prox, height=240, show_legend=False), width="stretch")
-
-            if len(dist_df) > 1:
-                next_biz = business_segment_name(str(dist_df.iloc[1]["segment_persona"]))
-                st.caption(f"Alternatif kelompok terdekat berikutnya: {next_biz}.")
-
-    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
-
-    with st.container(key="card_pred_batch"):
-        render_section_header(
-            "Daftar Pelanggan Baru Hasil Pengelompokan Tim Data",
-            "Menampilkan pelanggan baru yang telah diproses oleh Admin & Data Scientist agar siap ditindaklanjuti.",
-        )
-        runs_df = get_batch_scoring_runs(limit=5)
-        if runs_df.empty:
-            render_empty_state(
-                "Belum Ada Data Pelanggan Baru",
-                "Ketika Admin & Data Scientist mengunggah data pelanggan baru, hasil pengelompokannya akan otomatis tampil di sini.",
-            )
-        else:
-            latest_run = runs_df.iloc[0]
-            st.caption(
-                f"Gelombang #{int(latest_run['batch_id'])} | Sumber: {latest_run['source_filename']} | "
-                f"{int(latest_run['total_customers']):,} pelanggan"
-            )
-            batch_res = get_latest_batch_scoring_results(batch_id=int(latest_run["batch_id"]))
-            batch_res["Kelompok Pelanggan"] = batch_res["segment_persona"].map(business_segment_name)
-            seg_counts = batch_res["Kelompok Pelanggan"].value_counts().reset_index()
-            seg_counts.columns = ["Kelompok", "Jumlah Pelanggan"]
-            biz_color_map = {business_segment_name(k): v for k, v in SEGMENT_COLORS.items()}
-            fig_b = px.bar(
-                seg_counts,
-                x="Kelompok",
-                y="Jumlah Pelanggan",
-                color="Kelompok",
-                color_discrete_map=biz_color_map,
-            )
-            st.plotly_chart(style_fig(fig_b, height=250, show_legend=False), width="stretch")
-            st.dataframe(
-                batch_res[["customer_ref", "monetary", "avg_basket_size", "avg_review_score", "Kelompok Pelanggan", "recommended_action"]].rename(
-                    columns={
-                        "customer_ref": "ID Pelanggan",
-                        "monetary": "Total Belanja (R$)",
-                        "avg_basket_size": "Barang/Pesanan",
-                        "avg_review_score": "Kepuasan",
-                        "recommended_action": "Saran Pendekatan",
-                    }
-                ),
-                width="stretch",
-                hide_index=True,
-            )
+            runs_df = get_batch_scoring_runs(limit=10)
+            if runs_df.empty:
+                render_empty_state(
+                    "Belum Ada Data Pelanggan Baru",
+                    "Unggah file CSV atau klik tombol data sampel pada bagian di atas untuk melihat hasil pengelompokan batch.",
+                )
+            else:
+                batch_options = runs_df["batch_id"].astype(int).tolist()
+                run_lookup = runs_df.set_index("batch_id").to_dict(orient="index")
+                selected_batch_id = st.selectbox(
+                    "Pilih Gelombang Batch Scoring",
+                    options=batch_options,
+                    index=0,
+                    format_func=lambda bid: (
+                        f"Batch #{bid} | {run_lookup[bid]['source_filename']} "
+                        f"({int(run_lookup[bid]['total_customers']):,} pelanggan)"
+                    ),
+                    key="seg_batch_history_select",
+                )
+                chosen_run = run_lookup[selected_batch_id]
+                st.caption(
+                    f"Waktu proses: {chosen_run['run_timestamp_utc']} UTC | {chosen_run['notes']}"
+                )
+                batch_res = get_latest_batch_scoring_results(batch_id=int(selected_batch_id))
+                batch_res["Kelompok Pelanggan"] = batch_res["segment_persona"].map(business_segment_name)
+                seg_counts = batch_res["Kelompok Pelanggan"].value_counts().reset_index()
+                seg_counts.columns = ["Kelompok", "Jumlah Pelanggan"]
+                biz_color_map = {business_segment_name(k): v for k, v in SEGMENT_COLORS.items()}
+                fig_b = px.bar(
+                    seg_counts,
+                    x="Kelompok",
+                    y="Jumlah Pelanggan",
+                    color="Kelompok",
+                    color_discrete_map=biz_color_map,
+                )
+                st.plotly_chart(style_fig(fig_b, height=250, show_legend=False), width="stretch")
+                st.dataframe(
+                    batch_res[["customer_ref", "monetary", "avg_basket_size", "avg_review_score", "Kelompok Pelanggan", "recommended_action"]].rename(
+                        columns={
+                            "customer_ref": "ID Pelanggan",
+                            "monetary": "Total Belanja (R$)",
+                            "avg_basket_size": "Barang/Pesanan",
+                            "avg_review_score": "Kepuasan",
+                            "recommended_action": "Saran Pendekatan",
+                        }
+                    ),
+                    width="stretch",
+                    hide_index=True,
+                )
 
 
 def render_segmentation_page(role: RoleConfig) -> None:
@@ -479,7 +514,7 @@ def render_segmentation_page(role: RoleConfig) -> None:
 
     render_role_header(
         role=role,
-        page_title="Persetujuan strategi" if role.key == "executive" else "Segmentasi dan strategi",
+        page_title=PAGE_TITLES["segmentation"],
         page_subtitle=page_sub,
         order_count_label=f"{format_int(kpis['total_customers'])} Pelanggan",
     )
@@ -505,7 +540,7 @@ def render_segmentation_page(role: RoleConfig) -> None:
         with tab_strat:
             _render_strategy_workflow(role, seg_df)
         with tab_pred:
-            _render_prediction_tab()
+            _render_prediction_tab(role)
     else:
         tab_strat, tab_prof = st.tabs(
             [

@@ -31,7 +31,7 @@ from components.ui import (
     render_role_header,
     render_section_header,
 )
-from config.roles import RoleConfig
+from config.roles import PAGE_TITLES, RoleConfig
 
 
 def render_olap_page(role: RoleConfig) -> None:
@@ -40,7 +40,7 @@ def render_olap_page(role: RoleConfig) -> None:
 
     render_role_header(
         role=role,
-        page_title="Pasar dan penjualan" if role.key != "admin" else "Analitik OLAP",
+        page_title=PAGE_TITLES["olap"],
         page_subtitle="Telusuri produk unggulan tiap kelompok pelanggan, perbandingan wilayah dan cara bayar, peta omzet bulanan, serta penyebab ketidakpuasan.",
         order_count_label=f"{format_int(kpis['total_orders'])} Pesanan",
     )
@@ -213,41 +213,153 @@ def render_olap_page(role: RoleConfig) -> None:
         with st.container(key="card_olap_pivot"):
             render_section_header(
                 "Peta Pendapatan Bulanan per Kelompok Pelanggan",
-                "Warna biru lebih pekat menandakan kontribusi omzet bulanan yang lebih besar.",
+                "Bandingkan tren omzet bulanan, porsi kontribusi, atau matriks angka dalam Real Brasil (R$ / BRL).",
             )
             pivot_df = load_pivot_revenue_month()
             if pivot_df.empty:
                 render_empty_state("Data Bulanan Kosong", "Tidak ada data pendapatan bulanan.")
             else:
                 seg_cols = [c for c in pivot_df.columns if c != "Total"]
-                n_months = st.slider("Tampilkan N Bulan Terakhir", min_value=6, max_value=len(pivot_df), value=min(12, len(pivot_df)))
-                p_sub = pivot_df.tail(n_months)
-
-                heat_z = p_sub[seg_cols].T
-                fig_heat = go.Figure(
-                    data=go.Heatmap(
-                        z=heat_z.values,
-                        x=p_sub.index.tolist(),
-                        y=[business_segment_name(c) for c in seg_cols],
-                        colorscale=[[0.0, "#EFF6FF"], [0.45, "#93C5FD"], [1.0, "#1D4ED8"]],
-                        hovertemplate="<b>%{y}</b><br>Bulan: %{x}<br>Pendapatan: R$ %{z:,.0f}<extra></extra>",
-                        colorbar=dict(title="R$", thickness=12),
-                    )
-                )
-                st.plotly_chart(style_fig(fig_heat, height=280, show_legend=False), width="stretch")
-
-                p_long = p_sub[seg_cols].reset_index().melt(id_vars="year_month", var_name="Kelompok", value_name="Pendapatan")
-                p_long["Kelompok"] = p_long["Kelompok"].map(business_segment_name)
                 biz_color_map = {business_segment_name(k): v for k, v in SEGMENT_COLORS.items()}
-                fig_stack = px.bar(
-                    p_long,
-                    x="year_month",
-                    y="Pendapatan",
-                    color="Kelompok",
-                    color_discrete_map=biz_color_map,
-                    labels={"year_month": "Bulan", "Pendapatan": "Pendapatan (R$)"},
+
+                ctrl_l, ctrl_r = st.columns([1.0, 1.4], vertical_alignment="bottom")
+                with ctrl_l:
+                    n_months = st.slider(
+                        "Tampilkan N Bulan Terakhir",
+                        min_value=6,
+                        max_value=len(pivot_df),
+                        value=min(12, len(pivot_df)),
+                        key="pivot_n_months",
+                    )
+                with ctrl_r:
+                    view_mode = (
+                        st.segmented_control(
+                            "Mode Tampilan",
+                            options=[
+                                "Tren Garis per Kelompok",
+                                "Porsi Omzet (%)",
+                                "Matriks Angka (Heatmap)",
+                            ],
+                            default="Tren Garis per Kelompok",
+                            key="pivot_view_mode",
+                        )
+                        or "Tren Garis per Kelompok"
+                    )
+
+                p_sub = pivot_df.tail(n_months)
+                period_total = float(p_sub["Total"].sum())
+                peak_month = str(p_sub["Total"].idxmax())
+                peak_val = float(p_sub["Total"].max())
+                seg_totals = p_sub[seg_cols].sum()
+                top_seg_raw = str(seg_totals.idxmax())
+                top_seg_share = (float(seg_totals.max()) / period_total * 100.0) if period_total > 0 else 0.0
+
+                k1, k2, k3 = st.columns(3, gap="small")
+                with k1:
+                    render_kpi_card(
+                        f"Total Pendapatan ({n_months} Bulan)",
+                        format_compact_brl(period_total),
+                        f"{p_sub.index[0]} s/d {p_sub.index[-1]}",
+                        "info",
+                    )
+                with k2:
+                    render_kpi_card(
+                        "Bulan Tertinggi",
+                        peak_month,
+                        format_compact_brl(peak_val),
+                        "positive",
+                    )
+                with k3:
+                    render_kpi_card(
+                        "Penyumbang Terbesar",
+                        business_segment_name(top_seg_raw),
+                        f"{top_seg_share:.1f}% dari total omzet",
+                        "neutral",
+                    )
+
+                st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
+
+                p_long = (
+                    p_sub[seg_cols]
+                    .reset_index()
+                    .melt(id_vars="year_month", var_name="SegmenRaw", value_name="Pendapatan")
                 )
-                st.plotly_chart(style_fig(fig_stack, height=300, show_legend=True), width="stretch")
+                p_long["Kelompok"] = p_long["SegmenRaw"].map(business_segment_name)
+
+                if view_mode == "Tren Garis per Kelompok":
+                    fig_line = px.line(
+                        p_long,
+                        x="year_month",
+                        y="Pendapatan",
+                        color="Kelompok",
+                        markers=True,
+                        color_discrete_map=biz_color_map,
+                        labels={"year_month": "Bulan", "Pendapatan": "Pendapatan (R$)", "Kelompok": ""},
+                    )
+                    fig_line.update_traces(
+                        line=dict(width=2.5),
+                        marker=dict(size=6),
+                        hovertemplate="<b>%{fullData.name}</b>: R$ %{y:,.0f}<extra></extra>",
+                    )
+                    fig_line.update_layout(hovermode="x unified")
+                    st.plotly_chart(style_fig(fig_line, height=340, show_legend=True), width="stretch")
+
+                elif view_mode == "Porsi Omzet (%)":
+                    month_totals = p_sub["Total"].replace(0, 1.0)
+                    share_df = p_sub[seg_cols].div(month_totals, axis=0) * 100.0
+                    share_long = (
+                        share_df.reset_index()
+                        .melt(id_vars="year_month", var_name="SegmenRaw", value_name="Porsi (%)")
+                    )
+                    share_long["Kelompok"] = share_long["SegmenRaw"].map(business_segment_name)
+                    share_long["Pendapatan"] = p_long["Pendapatan"].values
+
+                    fig_share = px.bar(
+                        share_long,
+                        x="year_month",
+                        y="Porsi (%)",
+                        color="Kelompok",
+                        color_discrete_map=biz_color_map,
+                        custom_data=["Pendapatan"],
+                        labels={"year_month": "Bulan", "Porsi (%)": "Porsi Omzet (%)", "Kelompok": ""},
+                    )
+                    fig_share.update_traces(
+                        hovertemplate="<b>%{fullData.name}</b><br>Bulan: %{x}<br>Porsi: %{y:.1f}%<br>Omzet: R$ %{customdata[0]:,.0f}<extra></extra>"
+                    )
+                    fig_share.update_yaxes(range=[0, 100])
+                    st.plotly_chart(style_fig(fig_share, height=340, show_legend=True), width="stretch")
+
+                else:
+                    heat_z = p_sub[seg_cols].T
+                    text_matrix = [
+                        [
+                            "0"
+                            if val < 500
+                            else (f"{val / 1_000_000:.2f}M" if val >= 1_000_000 else f"{val / 1_000:.0f}K")
+                            for val in row
+                        ]
+                        for row in heat_z.values
+                    ]
+                    fig_heat = go.Figure(
+                        data=go.Heatmap(
+                            z=heat_z.values,
+                            x=p_sub.index.tolist(),
+                            y=[business_segment_name(c) for c in seg_cols],
+                            text=text_matrix,
+                            texttemplate="%{text}",
+                            textfont=dict(size=11),
+                            colorscale=[[0.0, "#F8FAFC"], [0.35, "#BFDBFE"], [0.7, "#3B82F6"], [1.0, "#1E3A8A"]],
+                            hovertemplate="<b>%{y}</b><br>Bulan: %{x}<br>Pendapatan: R$ %{z:,.0f}<extra></extra>",
+                            colorbar=dict(title="R$", thickness=12),
+                        )
+                    )
+                    fig_heat.update_yaxes(autorange="reversed")
+                    st.plotly_chart(style_fig(fig_heat, height=320, show_legend=False), width="stretch")
+
+                st.caption(
+                    "Catatan konteks: Kelompok Pelanggan Pasif Lama bernilai R$ 0 pada tahun 2018 karena "
+                    "terdiri dari pelanggan yang transaksi terakhirnya terjadi pada periode 2016-2017 (recency tinggi)."
+                )
 
                 renamed_pivot = p_sub.rename(columns={c: business_segment_name(c) for c in seg_cols}).reset_index()
                 renamed_pivot = renamed_pivot.rename(columns={"year_month": "Bulan"})
