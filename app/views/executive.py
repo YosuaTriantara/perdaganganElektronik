@@ -92,8 +92,6 @@ def render_executive_page(role: RoleConfig) -> None:
             f"telat {kpis['late_delivery_rate_pct']:.2f}%",
         )
 
-    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
-
     # ---------------- BARIS 2: PERKEMBANGAN PENJUALAN (KIRI) + SOROTAN BIRU LEMBUT (KANAN) ----------------
     top_seg = seg_df.sort_values("total_revenue", ascending=False).iloc[0]
     dissat_row = seg_df[seg_df["segment_persona"].str.contains("Dissatisfied", na=False)]
@@ -158,6 +156,7 @@ def render_executive_page(role: RoleConfig) -> None:
                         line=dict(color=PRIMARY_BLUE, width=2.3),
                         marker=dict(size=4),
                         yaxis="y1",
+                        hovertemplate="<b>%{x}</b><br>Skor kepuasan: <b>%{y:.2f} / 5.00</b><extra></extra>",
                     )
                 )
                 fig_t.add_trace(
@@ -168,6 +167,7 @@ def render_executive_page(role: RoleConfig) -> None:
                         mode="lines",
                         line=dict(color=STATUS_RED, width=2.0, dash="dot"),
                         yaxis="y2",
+                        hovertemplate="<b>%{x}</b><br>Keterlambatan: <b>%{y:.1f}%</b><extra></extra>",
                     )
                 )
                 fig_t.update_layout(
@@ -192,8 +192,6 @@ def render_executive_page(role: RoleConfig) -> None:
             ],
             variant="blue",
         )
-
-    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
 
     # ---------------- BARIS 3: KONTRIBUSI 5 KELOMPOK + PENGAJUAN STRATEGI ----------------
     col_seg, col_strat = st.columns([1.05, 1.0], gap="medium")
@@ -237,6 +235,9 @@ def render_executive_page(role: RoleConfig) -> None:
                 showgrid=False,
             )
             fig_seg.update_xaxes(showgrid=False, visible=False)
+            fig_seg.update_traces(
+                hovertemplate="<b>%{y}</b><br>%{fullData.name}: <b>%{x:.1f}%</b><extra></extra>"
+            )
             st.plotly_chart(style_fig(fig_seg, height=260, show_legend=True, margin_top=26), width="stretch")
 
     with col_strat:
@@ -284,8 +285,6 @@ def render_executive_page(role: RoleConfig) -> None:
                         f"</div>"
                         f"</div>"
                     )
-
-    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
 
     # ---------------- BARIS 4: WILAYAH TERATAS (FULL-WIDTH COMPACT) ----------------
     with st.container(key="card_exec_geo"):

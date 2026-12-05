@@ -120,8 +120,8 @@ def inject_theme_css() -> None:
         }}
 
         [data-testid="stHeader"] {{
-            height: 3.5rem !important;
-            min-height: 3.5rem !important;
+            height: 2.75rem !important;
+            min-height: 2.75rem !important;
             overflow: visible !important;
         }}
 
@@ -146,9 +146,64 @@ def inject_theme_css() -> None:
 
         .block-container,
         [data-testid="stMainBlockContainer"] {{
-            padding: 0 1.75rem 2rem 1.75rem !important;
+            padding: 0 1.25rem 1.25rem 1.25rem !important;
             max-width: 100% !important;
             width: 100% !important;
+        }}
+
+        /* Ritme jarak vertikal proporsional tanpa celah ganda */
+        [data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"] {{
+            gap: 0.7rem !important;
+        }}
+
+        [class*="st-key-card_"] [data-testid="stVerticalBlock"],
+        [data-baseweb="tab-panel"] [data-testid="stVerticalBlock"] {{
+            gap: 0.55rem !important;
+        }}
+
+        /* Samakan tinggi seluruh KPI card dan container card yang sejajar dalam st.columns */
+        [data-testid="stHorizontalBlock"]:has(.kpi-card),
+        [data-testid="stHorizontalBlock"]:has(.insight-card-blue),
+        [data-testid="stHorizontalBlock"]:has(.surface-card),
+        [data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) {{
+            align-items: stretch !important;
+        }}
+
+        [data-testid="stHorizontalBlock"]:has(.kpi-card) > [data-testid="stColumn"],
+        [data-testid="stHorizontalBlock"]:has(.insight-card-blue) > [data-testid="stColumn"],
+        [data-testid="stHorizontalBlock"]:has(.surface-card) > [data-testid="stColumn"],
+        [data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) > [data-testid="stColumn"],
+        [data-testid="stHorizontalBlock"]:has(.kpi-card) > [data-testid="column"],
+        [data-testid="stHorizontalBlock"]:has(.insight-card-blue) > [data-testid="column"],
+        [data-testid="stHorizontalBlock"]:has(.surface-card) > [data-testid="column"],
+        [data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) > [data-testid="column"] {{
+            display: flex !important;
+            flex-direction: column !important;
+        }}
+
+        [data-testid="stHorizontalBlock"]:has(.kpi-card) > [data-testid="stColumn"] > div,
+        [data-testid="stHorizontalBlock"]:has(.insight-card-blue) > [data-testid="stColumn"] > div,
+        [data-testid="stHorizontalBlock"]:has(.surface-card) > [data-testid="stColumn"] > div,
+        [data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) > [data-testid="stColumn"] > div,
+        [data-testid="stHorizontalBlock"]:has(.kpi-card) > [data-testid="stColumn"] [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"]:has(.insight-card-blue) > [data-testid="stColumn"] [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"]:has(.surface-card) > [data-testid="stColumn"] [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) > [data-testid="stColumn"] [data-testid="stVerticalBlock"] {{
+            flex: 1 1 auto !important;
+            height: 100% !important;
+        }}
+
+        [data-testid="stHorizontalBlock"] [data-testid="stElementContainer"]:has(.kpi-card),
+        [data-testid="stHorizontalBlock"] [data-testid="stElementContainer"]:has(.insight-card-blue),
+        [data-testid="stHorizontalBlock"] [data-testid="stElementContainer"]:has(.surface-card),
+        [data-testid="stHorizontalBlock"] [data-testid="stHtml"]:has(.kpi-card),
+        [data-testid="stHorizontalBlock"] [data-testid="stHtml"]:has(.insight-card-blue),
+        [data-testid="stHorizontalBlock"] [data-testid="stHtml"]:has(.surface-card),
+        [data-testid="stHorizontalBlock"] [class*="st-key-card_"] {{
+            flex: 1 1 auto !important;
+            height: 100% !important;
+            display: flex !important;
+            flex-direction: column !important;
         }}
 
         /* Pastikan area konten utama otomatis melebar 100% saat sidebar ditutup */
@@ -241,9 +296,9 @@ def inject_theme_css() -> None:
             background-color: {BG_SURFACE} !important;
             border-bottom: 1px solid {BORDER_COLOR} !important;
             border-radius: 0 !important;
-            padding: 0.65rem 1.75rem 0.65rem 3.25rem !important;
-            margin: 0 -1.75rem 1.05rem -1.75rem !important;
-            width: calc(100% + 3.5rem) !important;
+            padding: 0.45rem 1.25rem 0.45rem 3.0rem !important;
+            margin: 0 -1.25rem 0.25rem -1.25rem !important;
+            width: calc(100% + 2.5rem) !important;
             max-width: none !important;
             box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03) !important;
         }}
@@ -265,7 +320,7 @@ def inject_theme_css() -> None:
         }}
 
         .page-title-block {{
-            margin: 0 0 14px 0;
+            margin: 0 0 2px 0;
         }}
 
         .page-title-main {{
@@ -332,10 +387,10 @@ def inject_theme_css() -> None:
 
         /* Tabs rapi */
         .stTabs [data-baseweb="tab-list"] {{
-            gap: 8px;
+            gap: 6px;
             background-color: {BG_SURFACE};
-            padding: 6px;
-            border-radius: 12px;
+            padding: 4px;
+            border-radius: 11px;
             border: 1px solid {BORDER_COLOR};
             width: fit-content;
             flex-wrap: wrap;
@@ -343,10 +398,14 @@ def inject_theme_css() -> None:
 
         .stTabs [data-baseweb="tab"] {{
             border-radius: 8px;
-            padding: 8px 16px;
+            padding: 6px 14px;
             font-weight: 600;
             color: {INK_SECONDARY};
-            min-height: 40px;
+            min-height: 36px;
+        }}
+
+        .stTabs [data-baseweb="tab-panel"] {{
+            padding-top: 0.65rem !important;
         }}
 
         .stTabs [aria-selected="true"] {{
@@ -363,8 +422,8 @@ def inject_theme_css() -> None:
         [class*="st-key-card_"] {{
             background-color: {BG_SURFACE} !important;
             border: 1px solid {BORDER_COLOR} !important;
-            border-radius: 16px !important;
-            padding: 18px 20px !important;
+            border-radius: 14px !important;
+            padding: 14px 16px !important;
             box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
         }}
 
@@ -463,31 +522,31 @@ def inject_theme_css() -> None:
         .surface-card {{
             background-color: {BG_SURFACE};
             border: 1px solid {BORDER_COLOR};
-            border-radius: 16px;
-            padding: 16px 18px;
+            border-radius: 14px;
+            padding: 13px 16px;
             height: 100%;
         }}
 
         .insight-card-blue {{
             background-color: #F3F7FF;
             border: 1px solid #DBEAFE;
-            border-radius: 16px;
-            padding: 18px 20px;
+            border-radius: 14px;
+            padding: 13px 16px;
             height: 100%;
         }}
 
         .card-kicker {{
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 700;
             color: {PRIMARY_BLUE};
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }}
 
         .card-title {{
-            font-size: 1.02rem;
+            font-size: 0.98rem;
             font-weight: 700;
             color: {INK_PRIMARY};
-            margin: 0 0 8px 0;
+            margin: 0 0 6px 0;
             line-height: 1.3;
         }}
 
@@ -501,9 +560,11 @@ def inject_theme_css() -> None:
         .kpi-card {{
             background-color: {BG_SURFACE};
             border: 1px solid {BORDER_COLOR};
-            border-radius: 14px;
-            padding: 13px 15px;
-            min-height: 102px;
+            border-radius: 13px;
+            padding: 12px 14px;
+            min-height: 112px;
+            height: 100%;
+            box-sizing: border-box;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -511,22 +572,22 @@ def inject_theme_css() -> None:
         }}
 
         .kpi-label {{
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 600;
             color: {INK_MUTED};
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }}
 
         .kpi-value {{
-            font-size: 1.42rem;
+            font-size: 1.28rem;
             font-weight: 800;
             letter-spacing: -0.02em;
             color: {INK_PRIMARY};
-            line-height: 1.15;
+            line-height: 1.2;
         }}
 
         .kpi-footer {{
-            margin-top: 8px;
+            margin-top: 6px;
             display: flex;
             align-items: center;
             justify-content: flex-start;
@@ -557,22 +618,16 @@ def inject_theme_css() -> None:
         }}
 
         .section-heading {{
-            font-size: 1.08rem;
+            font-size: 1.02rem;
             font-weight: 700;
             color: {INK_PRIMARY};
-            margin: 0.4rem 0 0.2rem 0;
+            margin: 0 0 2px 0;
         }}
 
         .section-caption {{
-            font-size: 0.84rem;
+            font-size: 0.81rem;
             color: {INK_MUTED};
-            margin: 0 0 0.75rem 0;
-        }}
-
-        .sidebar-brand {{
-            padding: 0.25rem 0 0.9rem 0;
-            border-bottom: 1px solid {BORDER_COLOR};
-            margin-bottom: 0.9rem;
+            margin: 0 0 2px 0;
         }}
 
         .sidebar-brand-title {{
@@ -595,11 +650,20 @@ def inject_theme_css() -> None:
         }}
 
         @media (max-width: 768px) {{
+            .block-container,
+            [data-testid="stMainBlockContainer"] {{
+                padding: 0 0.85rem 1rem 0.85rem !important;
+            }}
+            [class*="st-key-topbar_header"] {{
+                padding: 0.45rem 0.85rem 0.45rem 2.85rem !important;
+                margin: 0 -0.85rem 0.25rem -0.85rem !important;
+                width: calc(100% + 1.7rem) !important;
+            }}
             .role-greeting {{
                 font-size: 1.38rem;
             }}
             .kpi-value {{
-                font-size: 1.32rem;
+                font-size: 1.24rem;
             }}
         }}
         </style>""",
@@ -611,15 +675,16 @@ def style_fig(
     fig: go.Figure,
     height: int = 330,
     show_legend: bool = True,
-    margin_top: int = 28,
+    margin_top: int | None = None,
 ) -> go.Figure:
     """Menerapkan tata letak Plotly Light Mode yang seragam dan mudah dibaca."""
+    resolved_top = margin_top if margin_top is not None else (24 if show_legend else 8)
     fig.update_layout(
         height=height,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Plus Jakarta Sans, sans-serif", color=INK_PRIMARY, size=12),
-        margin=dict(l=10, r=14, t=margin_top, b=14),
+        margin=dict(l=6, r=10, t=resolved_top, b=8),
         showlegend=show_legend,
         legend=dict(
             orientation="h",
@@ -632,6 +697,7 @@ def style_fig(
         hoverlabel=dict(
             bgcolor=BG_SURFACE,
             bordercolor=BORDER_COLOR,
+            align="left",
             font=dict(family="Plus Jakarta Sans, sans-serif", color=INK_PRIMARY, size=12),
         ),
     )

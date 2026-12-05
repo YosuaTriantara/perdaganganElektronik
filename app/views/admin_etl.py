@@ -75,8 +75,6 @@ def render_admin_etl_page(role: RoleConfig) -> None:
         ),
     )
 
-    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
-
     k1, k2, k3, k4 = st.columns(4, gap="small")
     with k1:
         render_kpi_card(
@@ -91,8 +89,6 @@ def render_admin_etl_page(role: RoleConfig) -> None:
         render_kpi_card("Baris dim_customer", format_int(total_customers), "0 FK violations", "neutral")
     with k4:
         render_kpi_card("Separasi Monetary", f"{m_spread:.2f}x", f"{len(artifact.feature_cols)} fitur aktif", "positive")
-
-    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
     tab_eval, tab_etl = st.tabs(
         [
@@ -135,6 +131,7 @@ def render_admin_etl_page(role: RoleConfig) -> None:
                         marker_color=["#2563EB" if bool(c) else "#93C5FD" for c in sil_df["Is Champion"]],
                         texttemplate="%{text:.3f}",
                         textposition="outside",
+                        hovertemplate="<b>%{y}</b><br>Silhouette Score (Test): <b>%{x:.4f}</b><extra></extra>",
                     )
                     fig_sil.update_xaxes(range=[0, max(0.5, float(sil_df["Silhouette (Test)"].max()) * 1.25)])
                     st.plotly_chart(style_fig(fig_sil, height=250, show_legend=False), width="stretch")
@@ -152,6 +149,7 @@ def render_admin_etl_page(role: RoleConfig) -> None:
                         marker_color=["#2563EB" if bool(c) else "#CBD5E1" for c in dbi_df["Is Champion"]],
                         texttemplate="%{text:.3f}",
                         textposition="outside",
+                        hovertemplate="<b>%{y}</b><br>Davies-Bouldin Index (Test): <b>%{x:.4f}</b><extra></extra>",
                     )
                     fig_dbi.update_xaxes(range=[0, max(1.8, float(dbi_df["DBI (Test)"].max()) * 1.22)])
                     st.plotly_chart(style_fig(fig_dbi, height=250, show_legend=False), width="stretch")
@@ -163,8 +161,6 @@ def render_admin_etl_page(role: RoleConfig) -> None:
                 if stage_a_rows:
                     with st.expander("Lihat hasil Tahap A: Seleksi Ruang Fitur (S1 - S5)", expanded=False):
                         st.dataframe(pd.DataFrame(stage_a_rows).drop(columns=["Kode"], errors="ignore"), width="stretch", hide_index=True)
-
-        st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
 
         c_left, c_right = st.columns([1.2, 1.0], gap="medium")
         with c_left:
@@ -189,6 +185,9 @@ def render_admin_etl_page(role: RoleConfig) -> None:
                     labels={"segment_persona": "Klaster"},
                 )
                 fig_snake.add_hline(y=0.0, line_dash="dot", line_color="#9CA3AF")
+                fig_snake.update_traces(
+                    hovertemplate="<b>%{fullData.name}</b><br>Fitur: %{x}<br>Z-Score: <b>%{y:+.2f}</b><extra></extra>"
+                )
                 st.plotly_chart(style_fig(fig_snake, height=340, show_legend=True), width="stretch")
 
         with c_right:
@@ -204,12 +203,23 @@ def render_admin_etl_page(role: RoleConfig) -> None:
                     size="total_customers",
                     color="segment_persona",
                     color_discrete_map=SEGMENT_COLORS,
-                    hover_data={"total_revenue": ":,.0f", "late_rate_pct": ":.2f", "aov": ":.2f"},
+                    custom_data=["total_customers", "total_revenue", "late_rate_pct", "aov"],
                     labels={
                         "avg_delivery_days": "Avg Delivery Days",
                         "avg_review_score": "Avg Review Score",
                         "segment_persona": "Klaster",
                     },
+                )
+                fig_rel.update_traces(
+                    hovertemplate=(
+                        "<b>%{fullData.name}</b><br>"
+                        "Rata-rata kirim: <b>%{x:.1f} hari</b><br>"
+                        "Skor ulasan: <b>%{y:.2f} / 5.00</b><br>"
+                        "Pelanggan: %{customdata[0]:,}<br>"
+                        "Pendapatan: R$ %{customdata[1]:,.0f}<br>"
+                        "Keterlambatan: %{customdata[2]:.1f}%<br>"
+                        "AOV: R$ %{customdata[3]:,.2f}<extra></extra>"
+                    )
                 )
                 st.plotly_chart(style_fig(fig_rel, height=340, show_legend=False), width="stretch")
 
@@ -233,7 +243,11 @@ def render_admin_etl_page(role: RoleConfig) -> None:
                     text="row_count",
                     labels={"row_count": "Jumlah Baris", "table_name": "", "table_type": "Jenis Tabel"},
                 )
-                fig_dw.update_traces(texttemplate="%{text:,.0f}", textposition="outside")
+                fig_dw.update_traces(
+                    texttemplate="%{text:,.0f}",
+                    textposition="outside",
+                    hovertemplate="<b>%{y}</b><br>Jenis: %{fullData.name}<br>Jumlah baris: <b>%{x:,}</b><extra></extra>",
+                )
                 fig_dw.update_xaxes(range=[0, float(dw_plot["row_count"].max()) * 1.18])
                 st.plotly_chart(style_fig(fig_dw, height=260, show_legend=True), width="stretch")
 
@@ -273,7 +287,6 @@ def render_admin_etl_page(role: RoleConfig) -> None:
                             status_box.update(label="Pipeline ETL gagal dijalankan.", state="error")
                             st.error(f"Detail error: {exc}")
 
-        st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
         with st.container(key="card_admin_etl_log"):
             render_section_header(
                 "Riwayat Audit Eksekusi ETL (etl_audit_log)",

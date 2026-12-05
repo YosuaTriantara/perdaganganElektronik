@@ -54,8 +54,6 @@ def render_olap_page(role: RoleConfig) -> None:
         ),
     )
 
-    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
-
     tab_slice, tab_dice, tab_pivot, tab_drill = st.tabs(
         [
             "Produk Unggulan per Kelompok",
@@ -94,17 +92,25 @@ def render_olap_page(role: RoleConfig) -> None:
                 with m3:
                     render_kpi_card("Rata-Rata Harga Produk Terlaris", format_brl(float(top_cat["avg_item_price"])), f"{format_int(top_cat['total_items'])} barang terjual", "neutral")
 
-                st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
                 seg_color = SEGMENT_COLORS.get(selected_seg, PRIMARY_BLUE)
                 fig_slice = px.bar(
                     slice_df.sort_values("total_revenue", ascending=True),
                     x="total_revenue",
                     y="category",
                     orientation="h",
+                    custom_data=["total_orders", "total_items", "avg_item_price"],
                     labels={"total_revenue": "Total Pendapatan (R$)", "category": "Kategori Produk"},
-                    hover_data={"total_orders": ":,", "total_items": ":,", "avg_item_price": ":.2f"},
                 )
-                fig_slice.update_traces(marker_color=seg_color)
+                fig_slice.update_traces(
+                    marker_color=seg_color,
+                    hovertemplate=(
+                        "<b>%{y}</b><br>"
+                        "Total pendapatan: <b>R$ %{x:,.2f}</b><br>"
+                        "Jumlah pesanan: %{customdata[0]:,}<br>"
+                        "Jumlah barang terjual: %{customdata[1]:,}<br>"
+                        "Rata-rata harga: R$ %{customdata[2]:,.2f}<extra></extra>"
+                    ),
+                )
                 st.plotly_chart(style_fig(fig_slice, height=350, show_legend=False), width="stretch")
 
                 with st.expander("Lihat tabel rincian kategori produk", expanded=False):
@@ -179,6 +185,14 @@ def render_olap_page(role: RoleConfig) -> None:
                     color="combo",
                     barmode="group",
                     labels={"Kelompok": "Kelompok Pelanggan", metric_col: metric_opt, "combo": "Wilayah | Cara Bayar"},
+                )
+                y_fmt = "R$ %{y:,.2f}" if metric_col in ("total_revenue", "aov") else "%{y:.2f} / 5.00"
+                fig_dice.update_traces(
+                    hovertemplate=(
+                        "<b>%{x}</b><br>"
+                        "Wilayah & bayar: %{fullData.name}<br>"
+                        f"{metric_opt}: <b>{y_fmt}</b><extra></extra>"
+                    )
                 )
                 st.plotly_chart(style_fig(fig_dice, height=350, show_legend=True), width="stretch")
 
@@ -276,8 +290,6 @@ def render_olap_page(role: RoleConfig) -> None:
                         f"{top_seg_share:.1f}% dari total omzet",
                         "neutral",
                     )
-
-                st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
 
                 p_long = (
                     p_sub[seg_cols]
@@ -395,6 +407,7 @@ def render_olap_page(role: RoleConfig) -> None:
             if drill_df.empty:
                 render_empty_state("Data Tidak Ditemukan", "Tidak ada transaksi pada kombinasi bulan dan wilayah tersebut.")
             else:
+                hover_col = drill_df.columns[1] if len(drill_df.columns) > 1 else drill_df.columns[0]
                 fig_scatter = px.scatter(
                     drill_df,
                     x="avg_delivery_days",
@@ -402,12 +415,21 @@ def render_olap_page(role: RoleConfig) -> None:
                     size="total_orders",
                     color="late_rate_pct",
                     color_continuous_scale=["#93C5FD", PRIMARY_BLUE, STATUS_RED],
-                    hover_name=drill_df.columns[1] if len(drill_df.columns) > 1 else None,
+                    custom_data=[hover_col, "total_orders", "late_rate_pct"],
                     labels={
                         "avg_delivery_days": "Rata-Rata Lama Pengiriman (Hari)",
                         "avg_review_score": "Skor Kepuasan (1-5)",
                         "late_rate_pct": "Terlambat (%)",
                     },
+                )
+                fig_scatter.update_traces(
+                    hovertemplate=(
+                        "<b>%{customdata[0]}</b><br>"
+                        "Lama pengiriman: <b>%{x:.1f} hari</b><br>"
+                        "Skor kepuasan: <b>%{y:.2f} / 5.00</b><br>"
+                        "Tingkat keterlambatan: <b>%{customdata[2]:.1f}%</b><br>"
+                        "Jumlah pesanan: %{customdata[1]:,}<extra></extra>"
+                    )
                 )
                 fig_scatter.add_hline(y=3.0, line_dash="dot", line_color=STATUS_RED, annotation_text="Batas Kepuasan 3,0")
                 st.plotly_chart(style_fig(fig_scatter, height=330, show_legend=False), width="stretch")

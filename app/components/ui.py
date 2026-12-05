@@ -87,11 +87,11 @@ def render_insight_card(
         f"<div class='card-title'>{html.escape(title)}</div>",
     ]
     if summary:
-        parts.append(f"<p class='card-body' style='margin-bottom:8px;'>{html.escape(summary)}</p>")
+        parts.append(f"<p class='card-body' style='margin-bottom:4px;'>{html.escape(summary)}</p>")
     if highlights:
         for item in highlights:
             parts.append(
-                f"<div style='margin-top:8px;color:{INK_SECONDARY};font-size:0.84rem;line-height:1.45;'>"
+                f"<div style='margin-top:5px;color:{INK_SECONDARY};font-size:0.83rem;line-height:1.42;'>"
                 f"{html.escape(item)}</div>"
             )
     parts.append("</div>")
@@ -139,12 +139,12 @@ def status_pill_html(status: str) -> str:
 
 def render_section_header(title: str, caption: str = "") -> None:
     caption_html = (
-        f"<div class='section-caption' style='margin:0 0 8px 0;font-size:0.8rem;'>{html.escape(caption)}</div>"
+        f"<div class='section-caption' style='margin:0 0 2px 0;font-size:0.8rem;'>{html.escape(caption)}</div>"
         if caption
         else ""
     )
     st.html(
-        f"<div class='section-heading' style='margin:0 0 2px 0;font-size:1rem;'>{html.escape(title)}</div>"
+        f"<div class='section-heading' style='margin:0 0 2px 0;font-size:0.98rem;'>{html.escape(title)}</div>"
         f"{caption_html}"
     )
 

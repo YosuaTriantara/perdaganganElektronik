@@ -178,6 +178,9 @@ def render_batch_scoring_panel(
                         color="Kelompok",
                         color_discrete_map=color_map,
                     )
+                    fig_dist.update_traces(
+                        hovertemplate="<b>%{x}</b><br>Jumlah pelanggan: <b>%{y:,}</b><extra></extra>"
+                    )
                     st.plotly_chart(style_fig(fig_dist, height=250, show_legend=False), width="stretch")
                     st.dataframe(scored, width="stretch", hide_index=True)
                     st.download_button(
